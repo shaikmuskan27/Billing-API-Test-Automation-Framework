@@ -1,0 +1,10 @@
+{
+  "name": "mock-billing-api",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "server.js",
+  "dependencies": {
+    "express": "^4.21.2",
+    "mysql2": "^3.11.3"
+  }
+}

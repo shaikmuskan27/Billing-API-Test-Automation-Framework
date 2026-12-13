@@ -1,0 +1,82 @@
+pipeline {
+    agent any
+
+    // Nightly cron-triggered regression run at 02:00 UTC every day
+    triggers {
+        cron('H 2 * * *')
+    }
+
+    options {
+        timestamps()
+        timeout(time: 20, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+    }
+
+    environment {
+        COMPOSE_PROJECT_NAME = "billing_ci_${env.BUILD_NUMBER}"
+        API_BASE_URL         = "http://billing-api:8080/billing/v1"
+        DB_URL               = "jdbc:mysql://mysql:3306/billing_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+        DB_USERNAME          = "billing_user"
+        DB_PASSWORD          = "billing_pass"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Provision MySQL & Billing API') {
+            steps {
+                sh 'docker compose up -d --build mysql billing-api'
+                sh '''
+                    echo "Waiting for Billing API health endpoint..."
+                    for i in $(seq 1 30); do
+                        if docker compose exec -T billing-api wget -qO- http://localhost:8080/health >/dev/null 2>&1; then
+                            echo "Billing API and MySQL are healthy."
+                            exit 0
+                        fi
+                        sleep 2
+                    done
+                    echo "Timed out waiting for Billing API healthcheck"
+                    exit 1
+                '''
+            }
+        }
+
+        stage('Run 35 Automated TestNG Tests') {
+            steps {
+                sh 'docker compose --profile test run --rm test-runner'
+            }
+        }
+
+        stage('Publish TestNG & Surefire Reports') {
+            steps {
+                junit allowEmptyResults: false, testResults: 'target/surefire-reports/junitreports/*.xml'
+                step([$class: 'Publisher', reportFilenamePattern: '**/testng-results.xml'])
+                publishHTML(target: [
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true,
+                    reportDir: 'target/surefire-reports',
+                    reportFiles: 'index.html',
+                    reportName: 'TestNG Regression Report'
+                ])
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker compose --profile test down -v --remove-orphans || true'
+            archiveArtifacts artifacts: 'target/surefire-reports/**/*', allowEmptyArchive: true
+        }
+        failure {
+            echo "Nightly Billing API regression failed on build #${env.BUILD_NUMBER}. Check TestNG report."
+        }
+        success {
+            echo "All 35 Billing API functional, integration, negative, and security tests passed with JDBC verification."
+        }
+    }
+}

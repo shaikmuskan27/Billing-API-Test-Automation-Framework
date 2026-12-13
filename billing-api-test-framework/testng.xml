@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Billing API Regression Suite" verbose="2" parallel="false">
+
+    <test name="Invoice API Functional and Negative Tests">
+        <classes>
+            <class name="com.billing.automation.tests.InvoiceApiTests" />
+        </classes>
+    </test>
+
+    <test name="Metered Usage and Billing Integration Tests">
+        <classes>
+            <class name="com.billing.automation.tests.UsageApiTests" />
+        </classes>
+    </test>
+
+    <test name="Payment Processing, Idempotency and Ledger Tests">
+        <classes>
+            <class name="com.billing.automation.tests.PaymentApiTests" />
+        </classes>
+    </test>
+
+    <test name="Authentication, Authorization and SQL Injection Security Tests">
+        <classes>
+            <class name="com.billing.automation.tests.SecurityAndAuthTests" />
+        </classes>
+    </test>
+
+</suite>

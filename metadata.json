@@ -1,0 +1,6 @@
+{
+  "name": "Billing API Test Automation Framework",
+  "description": "Java, TestNG, REST Assured, MySQL JDBC, Docker, and Jenkins test automation framework with 35 functional, integration, negative, and security tests plus a live interactive test runner and repository exporter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

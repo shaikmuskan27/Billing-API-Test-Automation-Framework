@@ -1,0 +1,34 @@
+name: Nightly Billing API Regression
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  api-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start MySQL 8.0 and Billing API containers
+        run: docker compose up -d --build --wait mysql billing-api
+
+      - name: Execute 35 TestNG REST Assured & JDBC Tests
+        run: docker compose --profile test run --rm test-runner
+
+      - name: Upload TestNG & Surefire Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testng-surefire-reports
+          path: target/surefire-reports
+
+      - name: Tear down Docker stack
+        if: always()
+        run: docker compose --profile test down -v --remove-orphans

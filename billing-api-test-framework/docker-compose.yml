@@ -1,0 +1,89 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: billing-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: billing_db
+      MYSQL_USER: billing_user
+      MYSQL_PASSWORD: billing_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ubilling_user", "-pbilling_pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - billing-net
+
+  billing-api:
+    build:
+      context: ./mock-billing-api
+    container_name: billing-api-sut
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: billing_db
+      DB_USER: billing_user
+      DB_PASSWORD: billing_pass
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - billing-net
+
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: billing-api-test-runner
+    depends_on:
+      billing-api:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    environment:
+      API_BASE_URL: http://billing-api:8080/billing/v1
+      DB_URL: jdbc:mysql://mysql:3306/billing_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: billing_user
+      DB_PASSWORD: billing_pass
+    volumes:
+      - ./target/surefire-reports:/workspace/target/surefire-reports
+    networks:
+      - billing-net
+    profiles:
+      - test
+
+  jenkins:
+    build:
+      context: ./jenkins
+      dockerfile: Dockerfile
+    container_name: billing-jenkins
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - billing-net
+    profiles:
+      - ci
+
+volumes:
+  jenkins_home:
+
+networks:
+  billing-net:
+    driver: bridge
